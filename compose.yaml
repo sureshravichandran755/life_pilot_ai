@@ -1,8 +1,8 @@
 # Local development stack. Start it with: docker compose up --build
 #
 # Networks:
-#   edge  core is published on this PC at http://localhost:8080
-#   data  core <-> postgres. No other service joins it.
+#   edge  published on this PC only: core on port 8080, Keycloak on 8081, test mailbox on 8025
+#   data  core and Keycloak <-> postgres, and core <-> Keycloak. The AI service never joins it.
 #   ai    core <-> ai. Internal, so the AI service cannot reach this PC or the internet.
 #         M5 adds a controlled way out for model calls.
 name: lifepilot
@@ -14,6 +14,7 @@ services:
       POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-local-superuser}
       LIFEPILOT_OWNER_PASSWORD: ${LIFEPILOT_OWNER_PASSWORD:-local-owner}
       LIFEPILOT_APP_PASSWORD: ${LIFEPILOT_APP_PASSWORD:-local-app}
+      KEYCLOAK_DB_PASSWORD: ${KEYCLOAK_DB_PASSWORD:-local-keycloak}
     volumes:
       - postgres-data:/var/lib/postgresql
       - ./infra/postgres/init:/docker-entrypoint-initdb.d:ro
@@ -25,8 +26,55 @@ services:
       timeout: 3s
       retries: 20
 
+  # Development mode with plain HTTP. A production setup is part of the pilot preparation.
+  keycloak:
+    image: quay.io/keycloak/keycloak:26.8.4
+    command: ["start-dev", "--import-realm"]
+    environment:
+      KC_DB: postgres
+      KC_DB_URL: jdbc:postgresql://postgres:5432/keycloak
+      KC_DB_USERNAME: keycloak
+      KC_DB_PASSWORD: ${KEYCLOAK_DB_PASSWORD:-local-keycloak}
+      # Tokens always name this address as their issuer, whichever address was called.
+      KC_HOSTNAME: http://localhost:8081
+      KC_HOSTNAME_BACKCHANNEL_DYNAMIC: "true"
+      KC_HEALTH_ENABLED: "true"
+      KC_BOOTSTRAP_ADMIN_USERNAME: admin
+      KC_BOOTSTRAP_ADMIN_PASSWORD: ${KEYCLOAK_ADMIN_PASSWORD:-local-admin}
+      LIFEPILOT_KEYCLOAK_CLIENT_SECRET: ${LIFEPILOT_KEYCLOAK_CLIENT_SECRET:-local-core-client}
+      LIFEPILOT_SMTP_HOST: mailbox
+      LIFEPILOT_SMTP_PORT: "1025"
+      LIFEPILOT_SMTP_FROM: no-reply@lifepilot.test
+    volumes:
+      - ./infra/keycloak/lifepilot-realm.json:/opt/keycloak/data/import/lifepilot-realm.json:ro
+      - ./infra/keycloak/common-passwords.txt:/opt/keycloak/data/password-blacklists/common-passwords.txt:ro
+    depends_on:
+      postgres:
+        condition: service_healthy
+    ports:
+      - "127.0.0.1:8081:8080"
+    networks: [edge, data]
+    mem_limit: 1g
+    healthcheck:
+      # The image has no curl or wget.
+      test: ["CMD", "bash", "-c", "exec 3<>/dev/tcp/127.0.0.1/9000 && printf 'GET /health/ready HTTP/1.0\\r\\n\\r\\n' >&3 && grep -q UP <&3"]
+      interval: 5s
+      timeout: 4s
+      start_period: 180s
+      retries: 10
+
+  # Catches every email Keycloak sends. Nothing leaves this PC.
+  mailbox:
+    image: axllent/mailpit:v1.35.1
+    ports:
+      - "127.0.0.1:8025:8025"
+    networks: [edge]
+    mem_limit: 128m
+
   ai:
     build: services/ai
+    environment:
+      LIFEPILOT_CORE_KEYS_URL: http://core:8080/api/v1/system/service-keys
     networks: [ai]
     mem_limit: 512m
 
@@ -37,7 +85,10 @@ services:
       LIFEPILOT_OWNER_PASSWORD: ${LIFEPILOT_OWNER_PASSWORD:-local-owner}
       LIFEPILOT_APP_PASSWORD: ${LIFEPILOT_APP_PASSWORD:-local-app}
       LIFEPILOT_AI_URL: http://ai:8000
-    # Core does not wait for the AI service, because it must work without it.
+      LIFEPILOT_KEYCLOAK_ISSUER: http://localhost:8081/realms/lifepilot
+      LIFEPILOT_KEYCLOAK_URL: http://keycloak:8080
+      LIFEPILOT_KEYCLOAK_CLIENT_SECRET: ${LIFEPILOT_KEYCLOAK_CLIENT_SECRET:-local-core-client}
+    # Core does not wait for Keycloak or the AI service, because it can start without them.
     depends_on:
       postgres:
         condition: service_healthy
