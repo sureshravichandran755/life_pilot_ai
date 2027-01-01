@@ -31,7 +31,7 @@ docker compose exec postgres psql -U postgres lifepilot
 
 ## Run the app on Android
 
-You need Flutter 3.50.4 and the Android SDK, in folders whose paths contain no spaces. With the backend running and a phone or emulator connected:
+You need Flutter 3.50.4 and the Android SDK, in folders whose paths contain no spaces. The SDK needs platform 36 and NDK 28.2.13676358. With the backend running and a phone or emulator connected:
 
 ```
 adb reverse tcp:8080 tcp:8080

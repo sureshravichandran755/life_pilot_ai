@@ -3,7 +3,7 @@
 | | |
 |---|---|
 | **SCALE phase** | Setup |
-| **Status** | Approved 1 January 2027. In progress. |
+| **Status** | Built, except for the GitHub Actions run (see section 13). |
 | **Date** | 1 January 2027 |
 | **Depends on** | Nothing |
 | **Needed by** | Every later module |
@@ -62,13 +62,14 @@ Rules that M0 establishes and tests:
 Life_Pilot_AI/
 ├── README.md                  # setup and daily commands
 ├── CLAUDE.md                  # project rules for Claude sessions
-├── compose.yaml
+├── compose.yaml               # local stack
 ├── .env.example               # names and local-only values, no real secrets
 ├── .gitignore  .gitattributes  .editorconfig
 ├── apps/mobile/               # Flutter: one status screen
 ├── services/core/             # Spring Boot: "system" module only
 ├── services/ai/               # FastAPI: health and info only
 ├── contracts/openapi/         # core.yaml, ai.yaml
+├── infra/                     # database roles, full-stack test
 ├── docs/hld/                  # v1.0 original, v1.1 with approved changes
 ├── docs/adr/
 ├── docs/modules/
@@ -84,7 +85,7 @@ Release versions were read from the official release feeds on 1 January 2027. Ex
 | Java | 21 LTS | Already installed |
 | Spring Boot | 4.2.1 | |
 | Spring Modulith | 2.2.0 | Proposed for the module boundary test; compatibility with Boot 4.2 to be confirmed first. Fallback: ArchUnit |
-| Gradle | 9.9.4 | Runs through the wrapper, so no separate install |
+| Gradle | 9.9.4 | Runs through the wrapper, so no separate install. The Android project uses its own 9.5.0, set by Flutter |
 | Python | 3.12, managed by uv | Already installed |
 | FastAPI | 0.170.9 | |
 | PostgreSQL + pgvector | `pgvector/pgvector:0.8.7-pg18` | Chosen over 1.0.0, which is under a month old. The extension is not enabled until M6 |
@@ -227,22 +228,31 @@ Each step is a separate, reviewable change.
 
 ## 13. Progress
 
-As of 1 January 2027. M0 is not finished.
+As of 1 January 2027. Nine of the ten criteria pass. The last one needs a GitHub repository.
 
-| Step | State |
-|---|---|
-| 1. Repository, decision records, HLD v1.1 | Done |
-| 2. Contracts, core backend, database | Written. Unit tests pass. Integration tests (`./gradlew integrationTest`) have never run: they need Docker |
-| 3. AI service | Written. Tests, lint and type checks pass. Container image not built yet |
-| 4. Mobile status screen | Not started. `apps/mobile` does not exist, so the README's app section does not work yet |
-| 5. GitHub Actions | Written, never run. The mobile and iOS jobs fail until step 4 is done |
-| Full-stack test (`infra/smoke/smoke.py`) | Written, never run: it needs Docker |
-
-Acceptance criterion 7 is met locally. No other criterion is verified in full.
+| # | Criterion | Result |
+|---|---|---|
+| 1 | Fresh clone starts with one command | Passed |
+| 2 | Android app shows core, database and AI as up | Passed on an Android 14 emulator. Not tested on a physical phone |
+| 3 | AI outage: app shows AI as down, core stays ready | Passed on the emulator and on the running stack |
+| 4 | Database outage: `/health/ready` returns `503` | Passed on the running stack |
+| 5 | AI container cannot reach PostgreSQL | Passed on the running stack |
+| 6 | Runtime role cannot change the schema | Passed |
+| 7 | Module boundary violation fails the build | Passed |
+| 8 | Same trace ID in core and AI logs | Passed on the running stack |
+| 9 | Secrets in headers, query strings or bodies stay out of logs | Passed on the running stack |
+| 10 | GitHub Actions pass, including the iOS compile | Not run: there is no GitHub repository yet. Every check except the iOS compile was run on this PC and passed |
 
 Notes for this PC:
 
 - Gradle fails with "Unable to establish loopback connection" unless this is set first:
   `JAVA_TOOL_OPTIONS=-Djdk.net.unixdomain.tmpdir=C:/dev/tmp`
 - Port 5432 is already used by another program. The stack publishes no database port, so there is no conflict.
-- The Flutter 3.50.4 download is incomplete. Check its SHA-256 before unpacking to `C:\dev\flutter`.
+- Docker's first start takes several minutes. Interrupting it makes it fail.
+- Downloads from GitHub fail often from this network, so the core image is built with the official Gradle image instead of the Gradle wrapper. Keep the two versions the same.
+- Android toolkit packages must be installed with `android sdk install`. The older `sdkmanager` splits names such as `ndk;28.2.13676358` on Windows and fails.
+- The existing Pixel 6 emulator (Android 17, 2 GB) is too slow here. A small Android 14 test device is in `C:\dev\avd`. To start it, in PowerShell:
+
+  ```powershell
+  $env:ANDROID_AVD_HOME='C:\dev\avd'; $env:ANDROID_HOME='C:\Android\Sdk'; C:\Android\Sdk\emulator\emulator.exe -avd lifepilot_test
+  ```
