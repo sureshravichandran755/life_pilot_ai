@@ -1,10 +1,10 @@
-FROM eclipse-temurin:21-jdk-alpine AS build
+# Keep the Gradle version the same as in gradle/wrapper/gradle-wrapper.properties.
+FROM gradle:9.9.4-jdk21-alpine AS build
 WORKDIR /build
-COPY gradlew settings.gradle.kts build.gradle.kts gradle.lockfile ./
-COPY gradle gradle
+COPY settings.gradle.kts build.gradle.kts gradle.lockfile ./
 COPY src src
 # The cache keeps downloads between builds, including failed ones.
-RUN --mount=type=cache,target=/root/.gradle ./gradlew --no-daemon bootJar \
+RUN --mount=type=cache,target=/home/gradle/.gradle gradle --no-daemon bootJar \
  && java -Djarmode=tools -jar build/libs/core-*.jar extract --destination extracted \
  && mv extracted/core-*.jar extracted/core.jar
 
