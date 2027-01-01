@@ -1,0 +1,57 @@
+# Local development stack. Start it with: docker compose up --build
+#
+# Networks:
+#   edge  core is published on this PC at http://localhost:8080
+#   data  core <-> postgres. No other service joins it.
+#   ai    core <-> ai. Internal, so the AI service cannot reach this PC or the internet.
+#         M5 adds a controlled way out for model calls.
+name: lifepilot
+
+services:
+  postgres:
+    image: pgvector/pgvector:0.8.7-pg18
+    environment:
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-local-superuser}
+      LIFEPILOT_OWNER_PASSWORD: ${LIFEPILOT_OWNER_PASSWORD:-local-owner}
+      LIFEPILOT_APP_PASSWORD: ${LIFEPILOT_APP_PASSWORD:-local-app}
+    volumes:
+      - postgres-data:/var/lib/postgresql
+      - ./infra/postgres/init:/docker-entrypoint-initdb.d:ro
+    networks: [data]
+    healthcheck:
+      # Over TCP, because the temporary server used during first start only has a socket.
+      test: ["CMD", "pg_isready", "-h", "127.0.0.1", "-U", "postgres", "-d", "lifepilot"]
+      interval: 3s
+      timeout: 3s
+      retries: 20
+
+  ai:
+    build: services/ai
+    networks: [ai]
+    mem_limit: 512m
+
+  core:
+    build: services/core
+    environment:
+      LIFEPILOT_DB_URL: jdbc:postgresql://postgres:5432/lifepilot
+      LIFEPILOT_OWNER_PASSWORD: ${LIFEPILOT_OWNER_PASSWORD:-local-owner}
+      LIFEPILOT_APP_PASSWORD: ${LIFEPILOT_APP_PASSWORD:-local-app}
+      LIFEPILOT_AI_URL: http://ai:8000
+    # Core does not wait for the AI service, because it must work without it.
+    depends_on:
+      postgres:
+        condition: service_healthy
+    ports:
+      - "127.0.0.1:8080:8080"
+    networks: [edge, data, ai]
+    mem_limit: 768m
+
+networks:
+  edge:
+  data:
+    internal: true
+  ai:
+    internal: true
+
+volumes:
+  postgres-data:

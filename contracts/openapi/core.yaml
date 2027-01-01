@@ -1,0 +1,83 @@
+openapi: 3.1.0
+info:
+  title: LifePilot core API
+  version: 0.1.0
+  description: Public API used by the mobile app.
+servers:
+  - url: http://localhost:8080
+paths:
+  /health/live:
+    get:
+      operationId: getLiveness
+      summary: Is the process running?
+      responses:
+        "200":
+          description: The process is running.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Health" }
+  /health/ready:
+    get:
+      operationId: getReadiness
+      summary: Can the service handle requests?
+      description: Depends on the database only. An AI outage does not make core unready.
+      responses:
+        "200":
+          description: The database is reachable.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Health" }
+        "503":
+          description: The database is unreachable.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Health" }
+  /api/v1/system/info:
+    get:
+      operationId: getSystemInfo
+      summary: Version and state of each component
+      responses:
+        "200":
+          description: Always returned while core is running, even if a component is down.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/SystemInfo" }
+        default:
+          description: Unexpected error.
+          content:
+            application/problem+json:
+              schema: { $ref: "#/components/schemas/Problem" }
+components:
+  schemas:
+    Health:
+      type: object
+      required: [status]
+      properties:
+        status: { type: string, enum: [UP, DOWN, OUT_OF_SERVICE, UNKNOWN] }
+    ComponentState:
+      type: string
+      enum: [up, down]
+    SystemInfo:
+      type: object
+      additionalProperties: false
+      required: [service, version, components]
+      properties:
+        service: { type: string, const: core }
+        version: { type: string, examples: [0.1.0] }
+        components:
+          type: object
+          additionalProperties: false
+          required: [database, ai]
+          properties:
+            database: { $ref: "#/components/schemas/ComponentState" }
+            ai: { $ref: "#/components/schemas/ComponentState" }
+    Problem:
+      description: RFC 9457 problem details.
+      type: object
+      required: [title, status]
+      properties:
+        type: { type: string }
+        title: { type: string }
+        status: { type: integer }
+        detail: { type: string }
+        instance: { type: string }

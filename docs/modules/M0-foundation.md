@@ -224,3 +224,25 @@ Each step is a separate, reviewable change.
 2. The code is hosted in a private GitHub repository.
 3. The temporary app ID is `com.lifepilot.app`. It can change until the first store release, then it is permanent.
 4. Java plus Python suits the team.
+
+## 13. Progress
+
+As of 1 January 2027. M0 is not finished.
+
+| Step | State |
+|---|---|
+| 1. Repository, decision records, HLD v1.1 | Done |
+| 2. Contracts, core backend, database | Written. Unit tests pass. Integration tests (`./gradlew integrationTest`) have never run: they need Docker |
+| 3. AI service | Written. Tests, lint and type checks pass. Container image not built yet |
+| 4. Mobile status screen | Not started. `apps/mobile` does not exist, so the README's app section does not work yet |
+| 5. GitHub Actions | Written, never run. The mobile and iOS jobs fail until step 4 is done |
+| Full-stack test (`infra/smoke/smoke.py`) | Written, never run: it needs Docker |
+
+Acceptance criterion 7 is met locally. No other criterion is verified in full.
+
+Notes for this PC:
+
+- Gradle fails with "Unable to establish loopback connection" unless this is set first:
+  `JAVA_TOOL_OPTIONS=-Djdk.net.unixdomain.tmpdir=C:/dev/tmp`
+- Port 5432 is already used by another program. The stack publishes no database port, so there is no conflict.
+- The Flutter 3.50.4 download is incomplete. Check its SHA-256 before unpacking to `C:\dev\flutter`.

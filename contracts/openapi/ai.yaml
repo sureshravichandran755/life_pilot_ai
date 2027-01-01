@@ -1,0 +1,53 @@
+openapi: 3.1.0
+info:
+  title: LifePilot AI service API
+  version: 0.1.0
+  description: Internal API. Called by core only, never exposed publicly.
+servers:
+  - url: http://ai:8000
+paths:
+  /health/live:
+    get:
+      operationId: getLiveness
+      summary: Is the process running?
+      responses:
+        "200":
+          description: The process is running.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Health" }
+  /health/ready:
+    get:
+      operationId: getReadiness
+      summary: Can the service accept work?
+      responses:
+        "200":
+          description: The service can accept work.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Health" }
+  /v1/system/info:
+    get:
+      operationId: getSystemInfo
+      summary: Service name and version
+      responses:
+        "200":
+          description: Service identity.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/SystemInfo" }
+components:
+  schemas:
+    Health:
+      type: object
+      additionalProperties: false
+      required: [status]
+      properties:
+        status: { type: string, const: UP }
+    SystemInfo:
+      type: object
+      additionalProperties: false
+      required: [service, version]
+      properties:
+        service: { type: string, const: ai }
+        version: { type: string, examples: [0.1.0] }

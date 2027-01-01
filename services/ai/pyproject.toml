@@ -1,0 +1,43 @@
+[project]
+name = "lifepilot-ai"
+version = "0.1.0"
+description = "LifePilot AI service. Internal, called by core only."
+requires-python = "==3.12.*"
+dependencies = [
+    "fastapi>=0.170.9,<0.171",
+    "opentelemetry-api>=1.46,<2",
+    "opentelemetry-sdk>=1.46,<2",
+    "uvicorn>=0.58,<0.59",
+]
+
+[dependency-groups]
+dev = [
+    "httpx2",
+    "mypy>=2.5,<3",
+    "openapi-spec-validator",
+    "pytest>=9.2,<10",
+    "pyyaml",
+    "ruff>=0.17.8,<0.18",
+    "types-pyyaml",
+]
+
+[build-system]
+requires = ["uv_build>=0.11,<0.12"]
+build-backend = "uv_build"
+
+[tool.ruff]
+line-length = 100
+
+[tool.ruff.lint]
+select = ["E", "F", "I", "UP", "B", "S", "SIM", "RUF"]
+
+[tool.ruff.lint.per-file-ignores]
+"tests/*" = ["S101"]
+
+[tool.mypy]
+strict = true
+files = ["src", "tests"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+filterwarnings = ["error"]

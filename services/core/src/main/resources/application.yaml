@@ -1,0 +1,57 @@
+spring:
+  application:
+    name: core
+  datasource:
+    url: ${LIFEPILOT_DB_URL:jdbc:postgresql://localhost:5432/lifepilot}
+    username: lifepilot_app
+    password: ${LIFEPILOT_APP_PASSWORD}
+    hikari:
+      connection-timeout: 2000
+      validation-timeout: 1000
+  flyway:
+    user: lifepilot_owner
+    password: ${LIFEPILOT_OWNER_PASSWORD}
+  mvc:
+    problemdetails:
+      enabled: true
+
+server:
+  port: 8080
+  shutdown: graceful
+
+management:
+  server:
+    add-application-context-header: false
+  endpoints:
+    web:
+      base-path: /
+      exposure:
+        include: health
+  endpoint:
+    health:
+      group:
+        live:
+          include: livenessState
+        ready:
+          include: readinessState,db
+  health:
+    livenessstate:
+      enabled: true
+    readinessstate:
+      enabled: true
+  # Telemetry stays local until a monitoring backend is chosen.
+  otlp:
+    metrics:
+      export:
+        enabled: false
+
+logging:
+  structured:
+    format:
+      console: logstash
+
+lifepilot:
+  ai:
+    base-url: ${LIFEPILOT_AI_URL:http://localhost:8000}
+    connect-timeout: 1s
+    read-timeout: 2s
