@@ -1,0 +1,57 @@
+/* The app's colours. See apps/mobile/lib/core/ui/theme.dart. */
+:root {
+  --pf-v5-global--primary-color--100: #1b2a6b;
+  --pf-v5-global--primary-color--200: #121d4d;
+  --pf-v5-global--link--Color: #1b2a6b;
+  --pf-v5-global--link--Color--hover: #121d4d;
+  --pf-v5-global--active-color--100: #1b2a6b;
+}
+
+:root.pf-v5-theme-dark {
+  --pf-v5-global--primary-color--100: #b9c3ff;
+  --pf-v5-global--primary-color--200: #dee0ff;
+  --pf-v5-global--link--Color: #b9c3ff;
+  --pf-v5-global--link--Color--hover: #dee0ff;
+  --pf-v5-global--active-color--100: #b9c3ff;
+}
+
+.login-pf body {
+  background: #f4f5fb;
+}
+
+.pf-v5-theme-dark.login-pf body {
+  background: #121318;
+}
+
+#kc-header-wrapper {
+  color: #1b2a6b;
+  text-transform: none;
+  letter-spacing: 0;
+}
+
+.pf-v5-theme-dark #kc-header-wrapper {
+  color: #b9c3ff;
+}
+
+.pf-v5-c-login__main {
+  border-top-color: #1b2a6b;
+}
+
+.pf-v5-c-button {
+  --pf-v5-c-button--BorderRadius: 24px;
+  min-height: 48px;
+}
+
+.pf-v5-c-button.pf-m-control {
+  --pf-v5-c-button--BorderRadius: 0;
+}
+
+.pf-v5-c-button.pf-m-primary {
+  color: #ffffff;
+  background-color: #1b2a6b;
+}
+
+.pf-v5-theme-dark .pf-v5-c-button.pf-m-primary {
+  color: #1b2a6b;
+  background-color: #b9c3ff;
+}

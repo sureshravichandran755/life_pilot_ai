@@ -176,6 +176,67 @@ for path in ("/health/ready", "/v1/system/info"):
     assert components()["ai"] == "up"
 
 
+def registered_user() -> User:
+    user = User()
+    user.open_sign_up()
+    user.submit_sign_up()
+    user.follow_link_from_email("Confirm your email")
+    user.choose_password()
+    registration = {"adultConfirmed": True, "noticeVersion": "account-1", "language": "en"}
+    status, account = call(user, "POST", "/api/v1/registration", registration)
+    assert status == 201, (status, account)
+    return user
+
+
+def a_user_keeps_a_profile() -> None:
+    user = registered_user()
+    profile = {
+        "name": "canary-name",
+        "mode": "player",
+        "sports": [{"code": "badminton", "otherName": None, "level": "amateur"}],
+    }
+    assert call(user, "PUT", "/api/v1/me/profile", profile)[0] == 403
+    consent = {"granted": True, "noticeVersion": "profile-1", "language": "en"}
+    assert call(user, "PUT", "/api/v1/me/consents/profile", consent)[0] == 200
+    assert call(user, "PUT", "/api/v1/me/profile", profile) == (200, profile)
+    assert call(user, "GET", "/api/v1/me/profile") == (200, profile)
+    export = call(user, "POST", "/api/v1/me/export")[1]
+    assert export["data"]["profile"] == profile, export["data"]["profile"]
+    assert "profile" in call(user, "GET", "/api/v1/me/deletion")[1]["erased"]
+    assert "canary-name" not in compose("logs", "core"), "a name reached the logs"
+
+    assert user.sign_out() == 200
+    assert user.refresh(user.tokens["refresh_token"]) == 400, "signed out, but still valid"
+
+
+def a_user_changes_password_and_email() -> None:
+    user = registered_user()
+    old_password = user.password
+    user.open_change("UPDATE_PASSWORD")
+    assert user.page_says("lifepilot.css"), "the page does not have our style"
+    user.password = f"{old_password}-new"
+    user.choose_password()
+    assert user.tokens, "no tokens after the password change"
+
+    old_email = user.email
+    user.open_change("UPDATE_EMAIL")
+    user.submit_new_email(f"new-{old_email}")
+    unchanged = f"SELECT count(*) FROM user_entity WHERE email = '{old_email}'"
+    assert sql("keycloak", unchanged) == "1", "the email changed before it was confirmed"
+    user.follow_link_from_email("Confirm your new email")
+    assert sql("keycloak", unchanged) == "0", "the email did not change"
+
+    user.ask_for_password_reset()
+    user.follow_link_from_email("Reset your LifePilot AI password")
+    user.password = f"{old_password}-reset"
+    user.choose_password()
+
+    user.tokens = {}
+    user.open_sign_in()
+    user.submit_sign_in()
+    assert user.tokens, "cannot sign in with the new email and password"
+
+
 def a_user_signs_up_exports_and_deletes() -> None:
     user = User()
     user.open_sign_up()
@@ -183,7 +244,7 @@ def a_user_signs_up_exports_and_deletes() -> None:
     assert not user.tokens, "signed in without a verified email"
     verified = f"SELECT email_verified FROM user_entity WHERE email = '{user.email}'"
     assert sql("keycloak", verified) == "f", "the account was not created as unverified"
-    user.follow_verification_link()
+    user.follow_link_from_email("Confirm your email")
     user.choose_password("password1234")
     assert user.page_says("password is not allowed"), "a common password was accepted"
     user.choose_password()
@@ -191,7 +252,8 @@ def a_user_signs_up_exports_and_deletes() -> None:
 
     status, problem = call(user, "GET", "/api/v1/me")
     assert (status, problem["type"]) == (403, "urn:lifepilot:problem:registration-required")
-    notice = json.loads(get("/api/v1/privacy/notices")[1])["notices"][0]
+    notices = json.loads(get("/api/v1/privacy/notices")[1])["notices"]
+    notice = next(notice for notice in notices if notice["purpose"] == "account")
     registration = {"adultConfirmed": True, "noticeVersion": notice["version"], "language": "en"}
     status, account = call(user, "POST", "/api/v1/registration", registration)
     assert status == 201, (status, account)
@@ -260,6 +322,8 @@ def main() -> int:
         secrets_stay_out_of_logs,
         ai_accepts_only_core,
         a_user_signs_up_exports_and_deletes,
+        a_user_keeps_a_profile,
+        a_user_changes_password_and_email,
         ai_outage_leaves_core_ready,
         database_outage_makes_core_unready,
     ):
