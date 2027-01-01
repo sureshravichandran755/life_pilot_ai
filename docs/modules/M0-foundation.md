@@ -3,7 +3,7 @@
 | | |
 |---|---|
 | **SCALE phase** | Setup |
-| **Status** | Built, except for the GitHub Actions run (see section 13). |
+| **Status** | Complete. All ten criteria pass (see section 13). |
 | **Date** | 1 January 2027 |
 | **Depends on** | Nothing |
 | **Needed by** | Every later module |
@@ -228,7 +228,7 @@ Each step is a separate, reviewable change.
 
 ## 13. Progress
 
-As of 1 January 2027. Nine of the ten criteria pass. The last one needs a GitHub repository.
+As of 1 January 2027. All ten criteria pass.
 
 | # | Criterion | Result |
 |---|---|---|
@@ -241,7 +241,7 @@ As of 1 January 2027. Nine of the ten criteria pass. The last one needs a GitHub
 | 7 | Module boundary violation fails the build | Passed |
 | 8 | Same trace ID in core and AI logs | Passed on the running stack |
 | 9 | Secrets in headers, query strings or bodies stay out of logs | Passed on the running stack |
-| 10 | GitHub Actions pass, including the iOS compile | Not run: there is no GitHub repository yet. Every check except the iOS compile was run on this PC and passed |
+| 10 | GitHub Actions pass, including the iOS compile | Passed in the first run on GitHub, including the iOS compile |
 
 Notes for this PC:
 
