@@ -3,7 +3,7 @@
 | | |
 |---|---|
 | **SCALE phase** | Setup |
-| **Status** | Approved and built 1 January 2027. Waiting for the GitHub checks. |
+| **Status** | Complete. Approved, built and merged 1 January 2027. |
 | **Date** | 1 January 2027 |
 | **Depends on** | M0 |
 | **Needed by** | Every later module |
@@ -296,7 +296,7 @@ Nothing here blocks building M1.
 
 ## 12. Progress
 
-As of 1 January 2027. All 18 criteria pass on the development PC. The GitHub checks have not run on this branch yet.
+As of 1 January 2027. All 18 criteria pass on the development PC, and all GitHub checks passed on the pull request.
 
 | # | Proved by |
 |---|---|
