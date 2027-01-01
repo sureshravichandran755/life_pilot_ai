@@ -32,19 +32,24 @@ class RetainedRecords {
     /** Copies the types that the settings say to keep. Runs inside the user's transaction. */
     void copy(UUID userId, List<PersonalData> types, Instant eraseAfter) {
         for (var data : types) {
-            if (retention.rule(data.name()) == RetentionProperties.Rule.COPY) {
-                jdbc.sql(
-                                """
-                                INSERT INTO retained_records
-                                    (user_id, data_type, content, erase_after)
-                                VALUES (:user, :type, CAST(:content AS jsonb), :eraseAfter)
-                                """)
-                        .param("user", userId)
-                        .param("type", data.name())
-                        .param("content", json.writeValueAsString(data.export(userId)))
-                        .param("eraseAfter", eraseAfter.atOffset(ZoneOffset.UTC))
-                        .update();
+            if (retention.rule(data.name()) != RetentionProperties.Rule.COPY) {
+                continue;
             }
+            var content = data.export(userId);
+            if (content == null) {
+                continue;
+            }
+            jdbc.sql(
+                            """
+                            INSERT INTO retained_records
+                                (user_id, data_type, content, erase_after)
+                            VALUES (:user, :type, CAST(:content AS jsonb), :eraseAfter)
+                            """)
+                    .param("user", userId)
+                    .param("type", data.name())
+                    .param("content", json.writeValueAsString(content))
+                    .param("eraseAfter", eraseAfter.atOffset(ZoneOffset.UTC))
+                    .update();
         }
     }
 

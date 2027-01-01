@@ -62,6 +62,15 @@ class UserIsolationIntegrationTest extends CoreIntegrationTest {
         var ben = newUser();
         grantDiary(anna);
         diary.write(anna.id(), "private");
+        put(
+                "/api/v1/me/consents/profile",
+                anna.token(),
+                "{\"granted\": true, \"noticeVersion\": \"profile-1\"}");
+        put(
+                "/api/v1/me/profile",
+                anna.token(),
+                "{\"mode\": \"player\", \"sports\":"
+                        + " [{\"code\": \"chess\", \"level\": \"amateur\"}]}");
 
         for (String table : userTables()) {
             String column = table.equals("users") ? "id" : "user_id";

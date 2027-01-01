@@ -3,7 +3,7 @@
 | | |
 |---|---|
 | **SCALE phase** | Create |
-| **Status** | Waiting for your approval. No code written |
+| **Status** | Approved 1 January 2027. In progress |
 | **Date** | 1 January 2027 |
 | **Depends on** | M0, M1 |
 | **Needed by** | Every later module with a screen |

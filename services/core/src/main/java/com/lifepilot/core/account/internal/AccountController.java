@@ -34,7 +34,6 @@ class AccountController {
     private final Registration registration;
     private final DataExport export;
     private final AccountDeletion deletion;
-    private final PersonalDataRegistry personalData;
     private final RecentSignIn recentSignIn;
     private final AuditLog audit;
 
@@ -42,13 +41,11 @@ class AccountController {
             Registration registration,
             DataExport export,
             AccountDeletion deletion,
-            PersonalDataRegistry personalData,
             RecentSignIn recentSignIn,
             AuditLog audit) {
         this.registration = registration;
         this.export = export;
         this.deletion = deletion;
-        this.personalData = personalData;
         this.recentSignIn = recentSignIn;
         this.audit = audit;
     }
@@ -92,21 +89,20 @@ class AccountController {
                 .body(export.create(user.id()));
     }
 
+    @GetMapping("/api/v1/me/deletion")
+    AccountDeletion.Effect previewDeletion(CurrentUser user) {
+        return deletion.preview();
+    }
+
     @PostMapping("/api/v1/me/deletion")
     ResponseEntity<Deletion> delete(CurrentUser user, @RequestBody DeletionRequest request) {
         if (!Boolean.TRUE.equals(request.confirmed())) {
             throw new ResponseStatusException(HttpStatus.BAD_REQUEST);
         }
         recentSignIn.require(user, "deletion.requested");
-        var eraseAfter = deletion.request(user);
-        var kept = personalData.keptNames();
+        var effect = deletion.request(user);
         return ResponseEntity.accepted()
-                .body(
-                        new Deletion(
-                                "deleting",
-                                personalData.erasedNames(),
-                                kept,
-                                kept.isEmpty() ? null : eraseAfter));
+                .body(new Deletion("deleting", effect.erased(), effect.kept(), effect.keptUntil()));
     }
 
     private static Account account(UUID id, Instant createdAt) {
