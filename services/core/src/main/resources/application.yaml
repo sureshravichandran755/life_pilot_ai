@@ -55,3 +55,42 @@ lifepilot:
     base-url: ${LIFEPILOT_AI_URL:http://localhost:8000}
     connect-timeout: 1s
     read-timeout: 2s
+  service-token:
+    # Private P-256 key as a JSON Web Key. Needed in production. Empty: a new key at every start.
+    key: ${LIFEPILOT_SERVICE_TOKEN_KEY:}
+  keycloak:
+    issuer: ${LIFEPILOT_KEYCLOAK_ISSUER:http://localhost:8081/realms/lifepilot}
+    url: ${LIFEPILOT_KEYCLOAK_URL:http://localhost:8081}
+    realm: lifepilot
+    audience: lifepilot-api
+    client-id: lifepilot-core
+    client-secret: ${LIFEPILOT_KEYCLOAK_CLIENT_SECRET}
+    connect-timeout: 2s
+    read-timeout: 5s
+  identity:
+    recent-sign-in: 10m
+  privacy:
+    contact:
+      name: ${LIFEPILOT_PRIVACY_CONTACT_NAME:}
+      email: ${LIFEPILOT_PRIVACY_CONTACT_EMAIL:}
+  account:
+    exports-per-day: 5
+    # Companies that process personal data for us. Each needs a name and a purpose.
+    shared-with: []
+  retention:
+    period: P1Y
+    # What happens to each type of data when it is erased from the product:
+    #   copy: into the locked copy. erase: no copy. expire: stays until it expires in place.
+    # A lawyer must confirm these before launch (ADR 0013).
+    rules:
+      account: copy
+      activity: copy
+      consents: copy
+      # Keycloak erases each entry after a year and cannot delete one user's entries earlier.
+      sign-in-history: expire
+  jobs:
+    poll-interval: 5s
+    lease: 5m
+    first-retry: 10s
+    max-retry: 1h
+    max-attempts: 48

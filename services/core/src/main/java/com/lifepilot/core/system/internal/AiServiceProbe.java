@@ -14,9 +14,12 @@ class AiServiceProbe {
     private static final Logger log = LoggerFactory.getLogger(AiServiceProbe.class);
 
     private final RestClient client;
+    private final ServiceTokens tokens;
 
     // The injected builder is instrumented, so the trace ID is passed to the AI service.
-    AiServiceProbe(RestClient.Builder builder, AiServiceProperties properties) {
+    AiServiceProbe(
+            RestClient.Builder builder, AiServiceProperties properties, ServiceTokens tokens) {
+        this.tokens = tokens;
         var requestFactory = new SimpleClientHttpRequestFactory();
         requestFactory.setConnectTimeout(properties.connectTimeout());
         requestFactory.setReadTimeout(properties.readTimeout());
@@ -28,7 +31,12 @@ class AiServiceProbe {
 
     ComponentState check() {
         try {
-            client.get().uri("/health/ready").retrieve().toBodilessEntity();
+            // A protected endpoint, so "up" also means that the service accepts core's tokens.
+            client.get()
+                    .uri("/v1/system/info")
+                    .headers(headers -> headers.setBearerAuth(tokens.forAiService()))
+                    .retrieve()
+                    .toBodilessEntity();
             return ComponentState.UP;
         } catch (RestClientException e) {
             log.warn("AI service is unavailable: {}", e.getClass().getSimpleName());

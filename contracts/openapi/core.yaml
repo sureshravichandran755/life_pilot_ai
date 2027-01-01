@@ -136,6 +136,7 @@ paths:
       description: >-
         Withdrawing stops processing at once and starts erasing that purpose's data.
         The account purpose can only be withdrawn by deleting the account.
+        Until that data is erased, granting the purpose again returns temporarily-unavailable.
       parameters:
         - { name: purpose, in: path, required: true, schema: { type: string } }
       requestBody:
@@ -329,8 +330,8 @@ components:
       required: [status, erased, kept, keptUntil]
       properties:
         status: { type: string, const: deleting }
-        erased: { type: array, items: { type: string } }
-        kept: { type: array, items: { type: string }, description: Types of data in the locked copy. }
+        erased: { type: array, items: { type: string }, description: Types of data that leave the product. }
+        kept: { type: array, items: { type: string }, description: Types of data that we still hold until keptUntil. }
         keptUntil: { type: [string, "null"], format: date-time }
     Health:
       type: object
