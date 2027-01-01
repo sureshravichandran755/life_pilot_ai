@@ -2,9 +2,9 @@ FROM eclipse-temurin:21-jdk-alpine AS build
 WORKDIR /build
 COPY gradlew settings.gradle.kts build.gradle.kts gradle.lockfile ./
 COPY gradle gradle
-RUN ./gradlew --no-daemon --quiet dependencies --configuration runtimeClasspath > /dev/null
 COPY src src
-RUN ./gradlew --no-daemon bootJar \
+# The cache keeps downloads between builds, including failed ones.
+RUN --mount=type=cache,target=/root/.gradle ./gradlew --no-daemon bootJar \
  && java -Djarmode=tools -jar build/libs/core-*.jar extract --destination extracted \
  && mv extracted/core-*.jar extracted/core.jar
 

@@ -21,6 +21,7 @@ repositories {
 // Exact versions are in gradle.lockfile. Update with: ./gradlew dependencies --write-locks
 dependencyLocking {
     lockAllConfigurations()
+    lockMode = LockMode.STRICT
 }
 
 dependencyManagement {
