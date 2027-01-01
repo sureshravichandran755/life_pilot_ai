@@ -1,0 +1,5 @@
+<manifest xmlns:android="http://schemas.android.com/apk/res/android">
+    <!-- Debug builds may use plain HTTP to reach core on the developer's PC.
+         Release builds require HTTPS. -->
+    <application android:usesCleartextTraffic="true"/>
+</manifest>
