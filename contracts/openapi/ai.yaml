@@ -5,10 +5,13 @@ info:
   description: Internal API. Called by core only, never exposed publicly.
 servers:
   - url: http://ai:8000
+security:
+  - core: []
 paths:
   /health/live:
     get:
       operationId: getLiveness
+      security: []
       summary: Is the process running?
       responses:
         "200":
@@ -19,6 +22,7 @@ paths:
   /health/ready:
     get:
       operationId: getReadiness
+      security: []
       summary: Can the service accept work?
       responses:
         "200":
@@ -36,7 +40,18 @@ paths:
           content:
             application/json:
               schema: { $ref: "#/components/schemas/SystemInfo" }
+        "401":
+          description: The core token is missing or invalid.
+          content:
+            application/problem+json:
+              schema: { $ref: "#/components/schemas/Problem" }
 components:
+  securitySchemes:
+    core:
+      type: http
+      scheme: bearer
+      bearerFormat: JWT
+      description: Signed by core (ES256), valid for 60 seconds and only for the audience lifepilot-ai.
   schemas:
     Health:
       type: object
@@ -51,3 +66,10 @@ components:
       properties:
         service: { type: string, const: ai }
         version: { type: string, examples: [0.1.0] }
+    Problem:
+      description: RFC 9457 problem details.
+      type: object
+      required: [title, status]
+      properties:
+        title: { type: string }
+        status: { type: integer }

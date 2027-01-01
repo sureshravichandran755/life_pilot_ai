@@ -5,10 +5,13 @@ info:
   description: Public API used by the mobile app.
 servers:
   - url: http://localhost:8080
+security:
+  - signedIn: []
 paths:
   /health/live:
     get:
       operationId: getLiveness
+      security: []
       summary: Is the process running?
       responses:
         "200":
@@ -19,6 +22,7 @@ paths:
   /health/ready:
     get:
       operationId: getReadiness
+      security: []
       summary: Can the service handle requests?
       description: Depends on the database only. An AI outage does not make core unready.
       responses:
@@ -35,6 +39,7 @@ paths:
   /api/v1/system/info:
     get:
       operationId: getSystemInfo
+      security: []
       summary: Version and state of each component
       responses:
         "200":
@@ -47,8 +52,286 @@ paths:
           content:
             application/problem+json:
               schema: { $ref: "#/components/schemas/Problem" }
+  /api/v1/system/service-keys:
+    get:
+      operationId: getServiceKeys
+      summary: Public keys that verify core's tokens
+      description: Used by the AI service. Contains no secret.
+      security: []
+      responses:
+        "200":
+          description: A JSON Web Key Set (RFC 7517).
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [keys]
+                properties:
+                  keys: { type: array, items: { type: object } }
+  /api/v1/privacy/notices:
+    get:
+      operationId: getPrivacyNotices
+      summary: Current notices and the privacy contact
+      security: []
+      parameters:
+        - name: language
+          in: query
+          description: BCP 47 language tag. A notice without a translation is returned in English.
+          schema: { type: string, default: en }
+      responses:
+        "200":
+          description: The current notice for each purpose.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/PrivacyNotices" }
+        default: { $ref: "#/components/responses/Problem" }
+  /api/v1/registration:
+    post:
+      operationId: register
+      summary: Create the user record after the first sign-in
+      description: Can be repeated safely. Problems are adult-confirmation-required and notice-outdated.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/Registration" }
+      responses:
+        "200":
+          description: The user was already registered.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Account" }
+        "201":
+          description: The user is registered.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Account" }
+        default: { $ref: "#/components/responses/Problem" }
+  /api/v1/me:
+    get:
+      operationId: getAccount
+      summary: The signed-in user's account
+      responses:
+        "200":
+          description: The account.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Account" }
+        default: { $ref: "#/components/responses/Problem" }
+  /api/v1/me/consents:
+    get:
+      operationId: getConsents
+      summary: Current consent decisions and their history
+      responses:
+        "200":
+          description: Decisions for every purpose, and every past decision.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Consents" }
+        default: { $ref: "#/components/responses/Problem" }
+  /api/v1/me/consents/{purpose}:
+    put:
+      operationId: decideConsent
+      summary: Grant or withdraw consent for one purpose
+      description: >-
+        Withdrawing stops processing at once and starts erasing that purpose's data.
+        The account purpose can only be withdrawn by deleting the account.
+      parameters:
+        - { name: purpose, in: path, required: true, schema: { type: string } }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/ConsentRequest" }
+      responses:
+        "200":
+          description: The decision now in force.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/ConsentState" }
+        default: { $ref: "#/components/responses/Problem" }
+  /api/v1/me/activity:
+    get:
+      operationId: getActivity
+      summary: The user's own audit trail, newest first
+      parameters:
+        - name: before
+          in: query
+          description: The next value of the previous page.
+          schema: { type: integer, format: int64 }
+        - name: limit
+          in: query
+          schema: { type: integer, minimum: 1, maximum: 100, default: 50 }
+      responses:
+        "200":
+          description: One page of entries.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/ActivityPage" }
+        default: { $ref: "#/components/responses/Problem" }
+  /api/v1/me/export:
+    post:
+      operationId: exportData
+      summary: Download all of the user's data
+      description: Needs a sign-in from the last 10 minutes. Limited to 5 a day.
+      responses:
+        "200":
+          description: A JSON file. It is not stored on the server.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Export" }
+        default: { $ref: "#/components/responses/Problem" }
+  /api/v1/me/deletion:
+    post:
+      operationId: deleteAccount
+      summary: Delete the account
+      description: Needs a sign-in from the last 10 minutes. The account is locked at once. Cannot be undone.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [confirmed]
+              properties:
+                confirmed: { type: boolean, const: true }
+      responses:
+        "202":
+          description: The account is locked and its data is being erased.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Deletion" }
+        default: { $ref: "#/components/responses/Problem" }
 components:
+  securitySchemes:
+    signedIn:
+      type: http
+      scheme: bearer
+      bearerFormat: JWT
+      description: A Keycloak access token for the audience lifepilot-api.
+  responses:
+    Problem:
+      description: The request failed.
+      content:
+        application/problem+json:
+          schema: { $ref: "#/components/schemas/Problem" }
   schemas:
+    PrivacyNotices:
+      type: object
+      additionalProperties: false
+      required: [contact, notices]
+      properties:
+        contact:
+          description: Null until the privacy contact is configured.
+          type: [object, "null"]
+          required: [name, email]
+          properties:
+            name: { type: string }
+            email: { type: string }
+        notices: { type: array, items: { $ref: "#/components/schemas/Notice" } }
+    Notice:
+      type: object
+      additionalProperties: false
+      required: [purpose, version, language, title, text]
+      properties:
+        purpose: { type: string, examples: [account] }
+        version: { type: string, examples: [account-1] }
+        language: { type: string, examples: [en] }
+        title: { type: string }
+        text: { type: string }
+    Registration:
+      type: object
+      required: [adultConfirmed, noticeVersion, language]
+      properties:
+        adultConfirmed: { type: boolean, description: The user confirms being 18 or over. }
+        noticeVersion: { type: string, examples: [account-1] }
+        language: { type: string, examples: [en] }
+    Account:
+      type: object
+      additionalProperties: false
+      required: [id, status, createdAt]
+      properties:
+        id: { type: string, format: uuid }
+        status: { type: string, const: active }
+        createdAt: { type: string, format: date-time }
+    ConsentRequest:
+      type: object
+      required: [granted]
+      properties:
+        granted: { type: boolean }
+        noticeVersion: { type: string, description: Required when granting. }
+        language: { type: string, description: Language in which the notice was shown., default: en }
+    ConsentState:
+      type: object
+      additionalProperties: false
+      required: [purpose, granted, noticeVersion, decidedAt, newConsentNeeded]
+      properties:
+        purpose: { type: string }
+        granted: { type: boolean }
+        noticeVersion: { type: [string, "null"], description: Null if the user has never decided. }
+        decidedAt: { type: [string, "null"], format: date-time }
+        newConsentNeeded:
+          type: boolean
+          description: The notice changed in a way that needs a new decision.
+    ConsentEvent:
+      type: object
+      additionalProperties: false
+      required: [purpose, granted, noticeVersion, language, decidedAt]
+      properties:
+        purpose: { type: string }
+        granted: { type: boolean }
+        noticeVersion: { type: string }
+        language: { type: string }
+        decidedAt: { type: string, format: date-time }
+    Consents:
+      type: object
+      additionalProperties: false
+      required: [current, history]
+      properties:
+        current: { type: array, items: { $ref: "#/components/schemas/ConsentState" } }
+        history: { type: array, items: { $ref: "#/components/schemas/ConsentEvent" } }
+    ActivityPage:
+      type: object
+      additionalProperties: false
+      required: [entries, next]
+      properties:
+        entries:
+          type: array
+          items:
+            type: object
+            additionalProperties: false
+            required: [action, detail, result, traceId, at]
+            properties:
+              action: { type: string, examples: [consent.granted] }
+              detail: { type: [string, "null"], examples: [account] }
+              result: { type: string, enum: [done, refused] }
+              traceId: { type: [string, "null"] }
+              at: { type: string, format: date-time }
+        next: { type: [integer, "null"], format: int64 }
+    Export:
+      type: object
+      required: [exportedAt, data, sharedWith]
+      properties:
+        exportedAt: { type: string, format: date-time }
+        data: { type: object, description: One entry for each type of data. }
+        sharedWith:
+          type: array
+          description: Companies that process the data for us.
+          items:
+            type: object
+            required: [name, purpose]
+            properties:
+              name: { type: string }
+              purpose: { type: string }
+    Deletion:
+      type: object
+      additionalProperties: false
+      required: [status, erased, kept, keptUntil]
+      properties:
+        status: { type: string, const: deleting }
+        erased: { type: array, items: { type: string } }
+        kept: { type: array, items: { type: string }, description: Types of data in the locked copy. }
+        keptUntil: { type: [string, "null"], format: date-time }
     Health:
       type: object
       required: [status]
@@ -76,7 +359,14 @@ components:
       type: object
       required: [title, status]
       properties:
-        type: { type: string }
+        type:
+          type: string
+          description: >-
+            Starts with urn:lifepilot:problem: and ends with unauthenticated, recent-sign-in-required,
+            registration-required, adult-confirmation-required, consent-required, notice-outdated,
+            account-deletion-required, too-many-requests or temporarily-unavailable.
+            Absent for general errors.
+        purpose: { type: string, description: Set for consent-required. }
         title: { type: string }
         status: { type: integer }
         detail: { type: string }
