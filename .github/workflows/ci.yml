@@ -107,6 +107,27 @@ jobs:
         if: always()
         run: docker run --rm -v "$PWD:/src:ro" ghcr.io/google/osv-scanner:v2.8.1 scan source --recursive /src
 
+  images:
+    name: Vulnerabilities in images (report)
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - run: docker compose build core ai
+      # Findings do not fail the job: most are in system packages that have no fix yet.
+      # Read the report on the run's summary page. A scan that does not work does fail.
+      - name: Scan the images we run
+        run: |
+          keycloak=$(docker compose config --images | grep keycloak/keycloak)
+          for image in lifepilot-core lifepilot-ai "$keycloak"; do
+            docker save "$image" --output image.tar 2>/dev/null || { docker pull --quiet "$image" && docker save "$image" --output image.tar; }
+            status=0
+            docker run --rm -v "$PWD:/scan:ro" ghcr.io/google/osv-scanner:v2.8.1 \
+              scan image --archive /scan/image.tar --format markdown > report.md || status=$?
+            if [ "$status" -gt 1 ]; then exit "$status"; fi
+            { echo "## $image"; echo; head --bytes 300000 report.md; echo; } >> "$GITHUB_STEP_SUMMARY"
+          done
+
   stack:
     name: Full stack
     runs-on: ubuntu-24.04

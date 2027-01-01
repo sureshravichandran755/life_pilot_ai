@@ -1,15 +1,21 @@
 import json
 import logging
 from collections.abc import Iterator
+from datetime import UTC, datetime, timedelta
 from pathlib import Path
 
+import jwt
 import pytest
 import yaml
+from cryptography.hazmat.primitives.asymmetric import ec
 from fastapi import FastAPI
 from fastapi.testclient import TestClient
+from jwt import PyJWK, PyJWKClient
+from jwt.algorithms import ECAlgorithm
 from openapi_spec_validator import validate
 
 from lifepilot_ai.app import create_app
+from lifepilot_ai.core_auth import CoreAuth
 from lifepilot_ai.request_logging import JsonFormatter
 
 CONTRACTS = Path(__file__).parents[3] / "contracts" / "openapi"
@@ -26,9 +32,39 @@ class LogLines(logging.Handler):
         self.lines.append(self.format(record))
 
 
+class CoreKeys(PyJWKClient):
+    """Returns core's public key without a network call."""
+
+    def __init__(self) -> None:
+        super().__init__("http://core.test/keys")
+        self.private = ec.generate_private_key(ec.SECP256R1())
+
+    def get_signing_key_from_jwt(self, token: str | bytes) -> PyJWK:
+        jwt.get_unverified_header(token)
+        public = ECAlgorithm.to_jwk(self.private.public_key(), as_dict=True)
+        return PyJWK.from_dict(public, algorithm="ES256")
+
+
+CORE_KEYS = CoreKeys()
+
+
+def core_token(
+    key: ec.EllipticCurvePrivateKey = CORE_KEYS.private, **changes: object
+) -> dict[str, str]:
+    now = datetime.now(UTC)
+    claims: dict[str, object] = {
+        "iss": "lifepilot-core",
+        "aud": "lifepilot-ai",
+        "iat": now,
+        "exp": now + timedelta(seconds=60),
+    }
+    claims = {name: value for name, value in (claims | changes).items() if value is not None}
+    return {"Authorization": "Bearer " + jwt.encode(claims, key, algorithm="ES256")}
+
+
 @pytest.fixture
 def app() -> FastAPI:
-    return create_app()
+    return create_app(CoreAuth(CORE_KEYS))
 
 
 @pytest.fixture
@@ -64,11 +100,55 @@ def test_health(client: TestClient, path: str) -> None:
 
 
 def test_system_info(client: TestClient) -> None:
-    assert client.get("/v1/system/info").json() == {"service": "ai", "version": "0.1.0"}
+    response = client.get("/v1/system/info", headers=core_token())
+    assert response.json() == {"service": "ai", "version": "0.1.0"}
+
+
+@pytest.mark.parametrize(
+    "headers",
+    [
+        {},
+        {"Authorization": "Basic canary"},
+        {"Authorization": "Bearer canary"},
+        core_token(key=ec.generate_private_key(ec.SECP256R1())),
+        core_token(iss="someone-else"),
+        core_token(aud="lifepilot-api"),
+        core_token(aud=None),
+        core_token(exp=datetime.now(UTC) - timedelta(seconds=10)),
+        core_token(exp=None),
+    ],
+    ids=[
+        "no token",
+        "wrong scheme",
+        "not a token",
+        "wrong key",
+        "wrong issuer",
+        "wrong audience",
+        "no audience",
+        "expired",
+        "no expiry",
+    ],
+)
+def test_calls_without_a_valid_core_token_are_refused(
+    client: TestClient, logs: LogLines, headers: dict[str, str]
+) -> None:
+    response = client.get("/v1/system/info", headers=headers)
+    assert response.status_code == 401
+    assert response.headers["content-type"] == "application/problem+json"
+    assert "canary" not in response.text + "".join(logs.lines)
+
+
+def test_every_endpoint_except_health_needs_a_core_token(app: FastAPI) -> None:
+    client = TestClient(app)
+    for path, operations in app.openapi()["paths"].items():
+        for method in operations:
+            status = client.request(method, path).status_code
+            assert status == (200 if path.startswith("/health/") else 401), path
 
 
 def test_request_log_uses_the_callers_trace_id(client: TestClient, logs: LogLines) -> None:
-    client.get("/v1/system/info", headers={"traceparent": f"00-{TRACE_ID}-00f067aa0ba902b7-01"})
+    trace = {"traceparent": f"00-{TRACE_ID}-00f067aa0ba902b7-01"}
+    client.get("/v1/system/info", headers=trace | core_token())
     (line,) = [json.loads(entry) for entry in logs.lines]
     assert line["traceId"] == TRACE_ID
     assert (line["route"], line["status"]) == ("/v1/system/info", 200)

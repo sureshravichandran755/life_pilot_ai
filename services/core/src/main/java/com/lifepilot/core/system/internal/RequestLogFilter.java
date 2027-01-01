@@ -7,6 +7,7 @@ import jakarta.servlet.http.HttpServletResponse;
 import java.io.IOException;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
+import org.springframework.core.annotation.Order;
 import org.springframework.stereotype.Component;
 import org.springframework.web.filter.OncePerRequestFilter;
 import org.springframework.web.servlet.HandlerMapping;
@@ -16,7 +17,11 @@ import org.springframework.web.servlet.HandlerMapping;
  * Headers, query strings, bodies and raw paths can hold personal data, so they are never logged.
  */
 @Component
+@Order(RequestLogFilter.BEFORE_SECURITY)
 class RequestLogFilter extends OncePerRequestFilter {
+
+    /** Spring Security's filter has order -100. Requests it refuses must be logged too. */
+    static final int BEFORE_SECURITY = -110;
 
     private static final Logger log = LoggerFactory.getLogger(RequestLogFilter.class);
 

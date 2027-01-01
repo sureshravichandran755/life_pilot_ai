@@ -2,6 +2,7 @@ package com.lifepilot.core.system;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
+import com.lifepilot.core.FakeKeycloak;
 import com.lifepilot.core.PostgresConfiguration;
 import com.sun.net.httpserver.HttpServer;
 import java.io.IOException;
@@ -39,6 +40,8 @@ class SystemInfoIntegrationTest {
     private static final HttpServer aiService = startAiService();
     private static volatile int aiStatus = 200;
 
+    private static final FakeKeycloak keycloak = FakeKeycloak.INSTANCE;
+
     private final HttpClient http = HttpClient.newHttpClient();
 
     @LocalServerPort int port;
@@ -48,6 +51,9 @@ class SystemInfoIntegrationTest {
         registry.add(
                 "lifepilot.ai.base-url",
                 () -> "http://127.0.0.1:" + aiService.getAddress().getPort());
+        registry.add("lifepilot.keycloak.url", keycloak::url);
+        registry.add("lifepilot.keycloak.issuer", keycloak::issuer);
+        registry.add("lifepilot.keycloak.client-secret", () -> "secret");
     }
 
     @BeforeEach
@@ -109,7 +115,7 @@ class SystemInfoIntegrationTest {
 
     @Test
     void returnsErrorsAsProblemDetails() throws Exception {
-        var response = get("/api/v1/does-not-exist");
+        var response = get("/api/v1/does-not-exist", "Authorization", bearer());
 
         assertThat(response.statusCode()).isEqualTo(404);
         assertThat(response.headers().firstValue("Content-Type"))
@@ -121,8 +127,19 @@ class SystemInfoIntegrationTest {
     void exposesOnlyHealthFromTheManagementEndpoints() throws Exception {
         assertThat(get("/health/live").body()).contains("\"status\":\"UP\"");
         for (String path : List.of("/env", "/beans", "/metrics", "/modulith", "/heapdump")) {
-            assertThat(get(path).statusCode()).as(path).isEqualTo(404);
+            assertThat(get(path, "Authorization", bearer()).statusCode()).as(path).isEqualTo(404);
         }
+    }
+
+    @Test
+    void publishesTheKeysThatVerifyItsTokens() throws Exception {
+        assertThat(get("/api/v1/system/service-keys").body())
+                .contains("\"kty\":\"EC\"")
+                .doesNotContain("\"d\"");
+    }
+
+    private static String bearer() {
+        return "Bearer " + keycloak.token(keycloak.newAccount());
     }
 
     private HttpResponse<String> get(String path, String... headers) throws Exception {
@@ -143,7 +160,7 @@ class SystemInfoIntegrationTest {
                     HttpServer.create(
                             new InetSocketAddress(InetAddress.getLoopbackAddress(), 0), 0);
             server.createContext(
-                    "/health/ready",
+                    "/v1/system/info",
                     exchange -> {
                         receivedTraceparents.add(
                                 exchange.getRequestHeaders().getFirst("traceparent"));

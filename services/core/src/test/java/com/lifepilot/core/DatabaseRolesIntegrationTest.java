@@ -4,23 +4,13 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 import java.sql.SQLException;
-import org.junit.jupiter.api.Tag;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.ValueSource;
-import org.springframework.beans.factory.annotation.Autowired;
-import org.springframework.boot.test.context.SpringBootTest;
-import org.springframework.context.annotation.Import;
-import org.springframework.jdbc.core.simple.JdbcClient;
 
-@Tag("integration")
-@SpringBootTest
-@Import(PostgresConfiguration.class)
-class DatabaseRolesIntegrationTest {
+class DatabaseRolesIntegrationTest extends CoreIntegrationTest {
 
     private static final String INSUFFICIENT_PRIVILEGE = "42501";
-
-    @Autowired JdbcClient jdbc;
 
     @Test
     void coreRunsAsTheRestrictedRole() {
@@ -50,5 +40,21 @@ class DatabaseRolesIntegrationTest {
                 .isInstanceOfSatisfying(
                         SQLException.class,
                         e -> assertThat(e.getSQLState()).isEqualTo(INSUFFICIENT_PRIVILEGE));
+    }
+
+    @Test
+    void coreAndKeycloakCannotOpenEachOthersDatabase() {
+        assertThat(mayConnect("lifepilot_app", "keycloak")).isFalse();
+        assertThat(mayConnect("lifepilot_owner", "keycloak")).isFalse();
+        assertThat(mayConnect("keycloak", "lifepilot")).isFalse();
+        assertThat(mayConnect("keycloak", "keycloak")).isTrue();
+    }
+
+    private boolean mayConnect(String role, String database) {
+        return jdbc.sql("SELECT has_database_privilege(:role, :database, 'CONNECT')")
+                .param("role", role)
+                .param("database", database)
+                .query(Boolean.class)
+                .single();
     }
 }

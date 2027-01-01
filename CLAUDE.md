@@ -13,11 +13,13 @@ Read first: `docs/hld/HLD-v1.1.md` (baseline), `docs/adr/` (decisions), `docs/mo
 
 ## Architecture rules
 
-- The mobile app talks only to the core service. The AI service is never public.
+- The mobile app talks only to the core service, and to Keycloak for sign-in only (ADR 0011). The AI service is never public.
 - The AI service has no database credentials and no network route to the database.
 - Core runs as the `lifepilot_app` database role. Only migrations use `lifepilot_owner`.
 - Core modules use each other only through their public packages. `ModularityTest` enforces this.
 - Authorization is enforced in backend code, never by prompts.
+- User data is read and written only inside `UserTransactions`. Every user table has row-level security and a `PersonalData` bean for export and erasure (ADR 0012, 0013).
+- Call `ConsentGuard` before processing data for a purpose.
 - Nutrient totals and workout maths use deterministic code, never an LLM.
 - Uploaded and retrieved content is untrusted data, never instructions.
 - HealthKit data must not enter LLM prompts (ADR 0009).

@@ -9,14 +9,14 @@ import org.testcontainers.postgresql.PostgreSQLContainer;
 import org.testcontainers.utility.DockerImageName;
 import org.testcontainers.utility.MountableFile;
 
-/** Starts PostgreSQL with the same role script that compose.yaml uses. */
+/** Starts PostgreSQL with the same role scripts that compose.yaml uses. */
 @TestConfiguration(proxyBeanMethods = false)
 public class PostgresConfiguration {
 
     public static final String OWNER_PASSWORD = "owner-test-password";
     public static final String APP_PASSWORD = "app-test-password";
 
-    private static final Path INIT_SCRIPT = Path.of("../../infra/postgres/init/01-roles.sh");
+    private static final Path INIT_SCRIPTS = Path.of("../../infra/postgres/init");
 
     @Bean(destroyMethod = "stop")
     PostgreSQLContainer postgres() {
@@ -27,9 +27,10 @@ public class PostgresConfiguration {
                 new PostgreSQLContainer(image)
                         .withEnv("LIFEPILOT_OWNER_PASSWORD", OWNER_PASSWORD)
                         .withEnv("LIFEPILOT_APP_PASSWORD", APP_PASSWORD)
+                        .withEnv("KEYCLOAK_DB_PASSWORD", "keycloak-test-password")
                         .withCopyFileToContainer(
-                                MountableFile.forHostPath(INIT_SCRIPT, 0755),
-                                "/docker-entrypoint-initdb.d/01-roles.sh");
+                                MountableFile.forHostPath(INIT_SCRIPTS, 0755),
+                                "/docker-entrypoint-initdb.d");
         container.waitingFor(
                 Wait.forLogMessage(".*database system is ready to accept connections.*\\s", 2));
         container.start();
