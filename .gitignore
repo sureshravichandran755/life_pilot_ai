@@ -22,6 +22,8 @@ __pycache__/
 # Flutter
 .dart_tool/
 .flutter-plugins-dependencies
+# Generated from the .arb files
+apps/mobile/lib/l10n/*.dart
 
 # Editors and OS
 .idea/

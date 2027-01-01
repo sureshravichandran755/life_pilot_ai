@@ -4,7 +4,8 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:http/http.dart' as http;
 import 'package:http/testing.dart';
 import 'package:lifepilot/core/api/system_api.dart';
-import 'package:lifepilot/main.dart';
+import 'package:lifepilot/core/ui/theme.dart';
+import 'package:lifepilot/features/status/status_screen.dart';
 import 'package:material_ui/material_ui.dart';
 
 http.Response _info({String database = 'up', String ai = 'up'}) =>
@@ -22,7 +23,12 @@ Future<void> _open(WidgetTester tester, MockClientHandler handler) async {
     baseUrl: Uri.parse('http://core.test'),
     client: MockClient(handler),
   );
-  await tester.pumpWidget(LifePilotApp(api: api));
+  await tester.pumpWidget(
+    MaterialApp(
+      theme: lifePilotTheme(Brightness.light),
+      home: StatusScreen(api: api),
+    ),
+  );
   await tester.pumpAndSettle();
 }
 
