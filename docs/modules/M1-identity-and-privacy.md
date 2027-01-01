@@ -3,7 +3,7 @@
 | | |
 |---|---|
 | **SCALE phase** | Setup |
-| **Status** | Approved 1 January 2027. In progress. |
+| **Status** | Approved and built 1 January 2027. Waiting for the GitHub checks. |
 | **Date** | 1 January 2027 |
 | **Depends on** | M0 |
 | **Needed by** | Every later module |
@@ -85,6 +85,7 @@ The core relies only on standard OpenID Connect tokens, so another provider coul
 - Access tokens last 5 minutes. Refresh tokens change on every use, and reusing an old one fails.
 - A session ends after 30 days without use.
 - Email must be verified before the account works.
+- Keycloak asks for a password only after the email address is verified.
 - Passwords need at least 12 characters and must not be on a list of common passwords. Repeated failures lock sign-in temporarily.
 - Export and deletion need a sign-in from the last 10 minutes. Otherwise the core asks for a new one (RFC 9470).
 - The core keeps only Keycloak's user ID. The email address lives in Keycloak alone.
@@ -108,7 +109,7 @@ A test reads the database catalogue and fails the build if any table with a `use
 - Withdrawing uses the same call as granting, so it is equally easy.
 - A new notice version with a changed purpose asks for consent again.
 - Modules must call the consent check before processing. Without consent, the core returns `403`.
-- Withdrawing an optional purpose stops processing at once and starts erasing that purpose's data. Withdrawing `account` means deleting the account, so the core points to that.
+- Withdrawing an optional purpose stops processing at once and starts erasing that purpose's data. The purpose can be granted again once that is done. Withdrawing `account` means deleting the account, so the core points to that.
 
 ### 4.5 Deletion
 
@@ -189,7 +190,7 @@ New errors, in the M0 format:
 | `notices` | Purpose, version, language, text and its hash | Read |
 | `consent_events` | User, purpose, decision, notice version, time | Read, add |
 | `audit_events` | User, actor, action, result, trace ID, time | Read, add |
-| `jobs` | Type, user ID, state, attempts, next run | Read, add, update |
+| `jobs` | Type, user ID, state, attempts, next run | Read, add, update, remove |
 | `retained_records` | Locked copy, deletion date, erase date | Add only |
 
 `users`, `consent_events` and `audit_events` are protected by row-level security. `jobs` and `retained_records` are the reviewed system tables, and no endpoint exposes them.
@@ -292,6 +293,36 @@ Nothing here blocks building M1.
 | Background jobs bypass the signed-in user | Each job runs as the one user it belongs to, under the same database rules |
 | Adults-only relies on the user's word | Accepted for the MVP. Recheck with the lawyer and the store rules before launch |
 | Deleted data remains in backups | No backups exist yet. The backup design must set an expiry and repeat deletions after a restore |
+
+## 12. Progress
+
+As of 1 January 2027. All 18 criteria pass on the development PC. The GitHub checks have not run on this branch yet.
+
+| # | Proved by |
+|---|---|
+| 1, 2, 3, 8 | `UserIsolationIntegrationTest` |
+| 4, 5, 6 | `SignInIntegrationTest` |
+| 7 | `ConsentIntegrationTest` |
+| 9, 10, 11, 12, 14 | `ExportAndDeletionIntegrationTest` |
+| 13 | `ExportAndDeletionIntegrationTest`, and on the running stack with the real Keycloak |
+| 15 | `services/ai/tests/test_app.py`, and on the running stack |
+| 16 | `ExportAndDeletionIntegrationTest`, and on the running stack |
+| 17 | `infra/smoke/smoke.py` |
+| 18 | The M0 tests, updated because unknown addresses now need a token too. The app did not change, so its emulator checks were not repeated |
+
+What differs from the approved design:
+
+- Keycloak 26.8 asks for the email address first and for a password only after it is verified. This is safer: nobody can set a password for someone else's address.
+- Finished jobs are removed, so core may delete rows from `jobs`.
+- After withdrawing consent, the purpose can be granted again only once its old data is erased. Otherwise the erasure could take new data with it. This takes seconds normally.
+- Each type of data has one of three retention rules: `copy`, `expire` or `erase`. Core does not start if a type has none.
+
+Good to know:
+
+- Keycloak's admin API accepts only tokens with the built-in scope `kc-admin-api` since 26.8.2. The realm file assigns it to `lifepilot-core`.
+- After a database restart, Keycloak's first few requests can fail until it replaces its old connections.
+- Keycloak used about 550 MB during the full-stack test.
+- The new image scan reports findings but does not fail the build, because most are in system packages without a fix. The security review in M9 must decide which findings block a release.
 
 ## Appendix: draft account notice
 

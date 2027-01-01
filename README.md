@@ -2,7 +2,7 @@
 
 A personal AI manager for sports and everyday lifestyle, on Android and iOS.
 
-**Status:** Module 0 (foundation). There are no product features yet. The app shows one status screen.
+**Status:** Modules 0 and 1. The backend has accounts, consent, data export and account deletion. The app still shows only a status screen; sign-up screens come with module 2.
 
 | Folder | Contents |
 |---|---|
@@ -10,7 +10,7 @@ A personal AI manager for sports and everyday lifestyle, on Android and iOS.
 | `services/core` | Spring Boot backend: data, identity, authorization |
 | `services/ai` | Python AI service, called by core only |
 | `contracts/openapi` | API contracts, the source of truth |
-| `infra` | Database setup and the end-to-end test |
+| `infra` | Database and Keycloak setup, and the end-to-end test |
 | `docs` | HLD, decision records and module specs |
 
 ## Run the backend
@@ -23,7 +23,22 @@ docker compose up --build
 
 Then open http://localhost:8080/api/v1/system/info. To stop it, run `docker compose down`. Your local data is kept.
 
-Only core is reachable from your PC. To look at the database:
+The first start takes a few minutes. These are reachable from your PC only:
+
+| Address | What |
+|---|---|
+| http://localhost:8080 | Core |
+| http://localhost:8081 | Keycloak. The admin console's local user is `admin`, password `local-admin` |
+| http://localhost:8025 | Test mailbox that catches every email the stack sends |
+
+If your local database is older than module 1, add Keycloak's database to it once:
+
+```
+docker compose up --detach --wait postgres
+docker compose exec postgres sh /docker-entrypoint-initdb.d/02-keycloak.sh
+```
+
+To look at the database:
 
 ```
 docker compose exec postgres psql -U postgres lifepilot
