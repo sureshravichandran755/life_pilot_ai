@@ -4,6 +4,9 @@ python infra/smoke/smoke.py
 
 It starts the stack if needed, then stops and restarts single services to test failures.
 It creates its own test users. Apart from them, it never deletes data.
+
+The last check restarts the database. Wait two minutes before running this again: until then,
+Keycloak may still use closed connections, and sign-ups fail.
 """
 
 import json

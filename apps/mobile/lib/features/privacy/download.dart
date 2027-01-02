@@ -1,15 +1,14 @@
-import 'dart:io';
 import 'dart:typed_data';
 
+import 'package:file_picker/file_picker.dart';
 import 'package:flutter/widgets.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:path_provider/path_provider.dart';
-import 'package:share_plus/share_plus.dart';
 
 import '../../core/api/lifepilot_api.dart';
+import '../../core/ui/widgets.dart';
 import '../account/recent_sign_in.dart';
 
-final fileSharerProvider = Provider<FileSharer>((ref) => const ShareScreen());
+final fileSaverProvider = Provider<FileSaver>((ref) => const SaveScreen());
 
 Future<void> downloadData(BuildContext context, WidgetRef ref) async {
   final bytes = await withRecentSignIn(
@@ -18,44 +17,38 @@ Future<void> downloadData(BuildContext context, WidgetRef ref) async {
     ref.read(apiProvider).export,
   );
   if (bytes == null) return;
-  await ref.read(fileSharerProvider).share(bytes, 'lifepilot-data.json');
+  final saved = await ref
+      .read(fileSaverProvider)
+      .save(bytes, 'lifepilot-data.json');
+  if (saved && context.mounted) {
+    showMessage(context, context.texts.privacyDownloadSaved);
+  }
 }
 
-abstract interface class FileSharer {
+abstract interface class FileSaver {
   /// Lets the user choose where to keep the file. Leaves no copy in the app.
-  Future<void> share(Uint8List bytes, String name);
+  ///
+  /// False if the user closed the screen.
+  Future<bool> save(Uint8List bytes, String name);
 }
 
-class ShareScreen implements FileSharer {
-  const ShareScreen();
+/// The phone's own screen for saving a file. Unlike the share screen, every phone has a place to
+/// save to.
+class SaveScreen implements FileSaver {
+  const SaveScreen();
 
   @override
-  Future<void> share(Uint8List bytes, String name) async {
-    final folder = await _ownFolder();
+  Future<bool> save(Uint8List bytes, String name) async {
     try {
-      await folder.create();
-      final file = File('${folder.path}/$name');
-      await file.writeAsBytes(bytes, flush: true);
-      await SharePlus.instance.share(
-        ShareParams(files: [XFile(file.path, mimeType: 'application/json')]),
+      final place = await FilePicker.saveFile(
+        fileName: name,
+        bytes: bytes,
+        mimeType: 'application/json',
       );
+      return place != null;
     } finally {
-      await deleteLeftovers();
+      // iOS saves through a temporary copy. Android writes directly.
+      await FilePicker.clearTemporaryFiles();
     }
   }
-
-  /// Also called when the app starts, in case it was closed while sharing.
-  static Future<void> deleteLeftovers() async {
-    final temporary = await getTemporaryDirectory();
-    for (final folder in [
-      await _ownFolder(),
-      // The Android part of share_plus keeps its own copy here.
-      Directory('${temporary.path}/share_plus'),
-    ]) {
-      if (folder.existsSync()) await folder.delete(recursive: true);
-    }
-  }
-
-  static Future<Directory> _ownFolder() async =>
-      Directory('${(await getTemporaryDirectory()).path}/download');
 }

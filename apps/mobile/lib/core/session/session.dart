@@ -127,7 +127,10 @@ class Session extends Notifier<SessionState> {
   Future<PageResult> open(SignInPage page) async {
     final before = state;
     final tokens = await ref.read(signInBrowserProvider).open(page);
-    if (tokens == null) return PageResult.closed;
+    if (tokens == null) {
+      final changed = page == SignInPage.changeEmail && await _emailChanged();
+      return changed ? PageResult.done : PageResult.closed;
+    }
 
     final (user, round) = switch (before) {
       SignedIn(:final user, :final round) => (user, round),
@@ -145,6 +148,22 @@ class Session extends Notifier<SessionState> {
     final isChange =
         page == SignInPage.changePassword || page == SignInPage.changeEmail;
     return isChange && !tokens.actionDone ? PageResult.closed : PageResult.done;
+  }
+
+  /// The link in the email confirms the new address on a page of its own, and the page that the app
+  /// opened never learns of it. So ask for new tokens, which hold the current address.
+  Future<bool> _emailChanged() async {
+    final before = state;
+    if (before is! SignedIn) return false;
+    try {
+      await accessToken(rejected: _tokens?.access);
+    } on Object {
+      return false;
+    }
+    final after = state;
+    return before.email != null &&
+        after is SignedIn &&
+        after.email != before.email;
   }
 
   /// The services no longer accept this session.

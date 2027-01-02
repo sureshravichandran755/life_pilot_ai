@@ -34,7 +34,8 @@ class ScreenPage extends StatelessWidget {
     return Scaffold(
       appBar: title == null ? null : AppBar(title: Text(title!)),
       body: SafeArea(
-        child: Center(
+        child: Align(
+          alignment: title == null ? Alignment.center : Alignment.topCenter,
           child: ConstrainedBox(
             constraints: const BoxConstraints(maxWidth: 600),
             child: SingleChildScrollView(

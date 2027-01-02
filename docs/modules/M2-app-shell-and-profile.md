@@ -3,7 +3,7 @@
 | | |
 |---|---|
 | **SCALE phase** | Create |
-| **Status** | Approved 1 January 2027. In progress |
+| **Status** | Approved 1 January 2027. Built; the iPhone compile (criterion 19) is still open |
 | **Date** | 1 January 2027 |
 | **Depends on** | M0, M1 |
 | **Needed by** | Every later module with a screen |
@@ -122,7 +122,7 @@ The link back to the app uses a custom address (`com.lifepilot.app:/oauth2redire
 
 ### 4.5 Download and deletion
 
-- **Download:** the app saves the file temporarily, opens the phone's share screen so the user can choose where to keep it, then deletes its own copy.
+- **Download:** the app opens the phone's own "Save as" screen, where the user chooses the place. The app keeps no copy. (Changed while building: the share screen that was planned offers no place to save on some Android phones.)
 - **Delete account:** the app shows what is erased, what is kept and for how long. The user then confirms, signs in again if needed, and the app clears the device.
 - M1 returns these details only after the deletion has been requested, but the user must see them before. So M2 adds a call that returns them without deleting anything.
 
@@ -134,7 +134,7 @@ The link back to the app uses a custom address (`com.lifepilot.app:/oauth2redire
 | Stored token | `flutter_secure_storage` | 11.2.0 | iOS Keychain; encrypted storage on Android |
 | Navigation | `go_router` | 18.2.1 | Made by the Flutter team; handles redirects when signed out |
 | State | `flutter_riverpod` | 3.5.0 | Shared state for session and profile, easy to replace in tests |
-| Sharing the file | `share_plus` | 13.3.1 | Opens the phone's share screen |
+| Saving the download | `file_picker` | 13.6.3 | Opens the phone's "Save as" screen |
 | Texts | Flutter's own localization | With Flutter | One file for each language |
 
 Versions are from pub.dev on 1 January 2027. I have not yet built the app with them together; that is the first step.
@@ -258,6 +258,7 @@ Nothing here blocks building M2.
 | Your corrections to the sports list in the appendix | Any time; adding a sport later is easy |
 | The lawyer's answer on rule 8(3) | Before M3 |
 | A Mac and an iPhone for testing | As soon as possible, and at the latest before M7 |
+| Whether the app requires Android 11 or newer (see ADR 0014) | Before the pilot |
 | Languages for launch, and a translator | Before launch |
 | Business name, privacy contact, privacy policy, domain and email service | Before the pilot |
 
@@ -272,6 +273,45 @@ Nothing here blocks building M2.
 | Our Android settings contain a line (`taskAffinity`) that can break the return from the browser, according to the sign-in package | Checked in step 1 |
 | A Keycloak update changes the pages we style | Change only colours, logo and texts, not the page structure |
 | A typed name or sport contains something offensive or harmful | Only the user sees it in M2. M5 must treat it as untrusted |
+
+## 12. Results
+
+As of 1 January 2027, on the development PC. 19 of 20 criteria pass. Criterion 19 can only be checked on GitHub.
+
+"Phone" means the Android 14 emulator with the real core and Keycloak. "Full stack" means `infra/smoke/smoke.py`.
+
+| # | Proved by |
+|---|---|
+| 1 | Phone |
+| 2, 3, 9, 13, 14 | `app_test.dart`, `ProfileIntegrationTest`, `ExportAndDeletionIntegrationTest`, and the phone |
+| 4, 5, 17 | `session_test.dart` |
+| 6 | `session_test.dart` and the phone. Keycloak refusing the old token: a separate check against the real Keycloak |
+| 7 | `session_test.dart`, full stack, and a search of the phone's and core's logs after the phone checks |
+| 8, 12 | `app_test.dart`, `ProfileIntegrationTest` |
+| 10 | `app_test.dart`, `ProfileIntegrationTest` |
+| 11 | `ProfileIntegrationTest` |
+| 15, 16 | `every_screen_test.dart`, `app_test.dart` |
+| 18 | Password and email change: phone and full stack. Password reset: full stack only |
+| 19 | Open. GitHub compiles the iPhone app only on `main` |
+| 20 | All earlier tests, and full stack |
+
+What differs from the approved design:
+
+- The download opens the phone's "Save as" screen, not the share screen. On the test phone, the share screen offered no place to save the file.
+
+Found on the phone and fixed:
+
+- After confirming the email address, the browser could not return to the app (`taskAffinity`, see ADR 0014).
+- After a confirmed email change, the app showed the old address for up to five minutes.
+- The keyboard covered the sport that the user had just chosen.
+
+Good to know:
+
+- Fixing the return from the browser removed a partial protection against malicious apps on Android 7 to 10. Requiring Android 11 would close this gap. See ADR 0014.
+- The emulator has only a simple test browser. Chrome, which most Android phones use, has not been tried.
+- The iPhone app has never been run.
+- If someone signs up in a browser where another LifePilot user is still signed in, Keycloak refuses with a message. Signing out in the app first avoids it.
+- The app still has Flutter's standard icon until the logo file is available.
 
 ## Appendix: drafts for review
 

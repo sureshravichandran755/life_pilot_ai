@@ -50,11 +50,16 @@ You need Flutter 3.50.4 and the Android SDK, in folders whose paths contain no s
 
 ```
 adb reverse tcp:8080 tcp:8080
+adb reverse tcp:8081 tcp:8081
 cd apps/mobile
 flutter run
 ```
 
-`adb reverse` lets the phone reach core on your PC. Run it again after reconnecting the phone.
+`adb reverse` lets the phone reach core and Keycloak on your PC. Run both again after reconnecting the phone.
+
+Sign-in opens in the phone's browser. The emails it sends, such as the link to confirm an address, arrive at http://localhost:8025. Open that link in the phone's browser to continue there.
+
+For other addresses, build with `--dart-define=LIFEPILOT_API_URL=https://...` and `--dart-define=LIFEPILOT_ISSUER_URL=https://.../realms/lifepilot`. A release build accepts only HTTPS.
 
 ## Run the checks
 

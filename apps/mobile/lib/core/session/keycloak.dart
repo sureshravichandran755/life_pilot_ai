@@ -89,6 +89,12 @@ class AppAuthBrowser implements SignInBrowser {
       );
     } on FlutterAppAuthUserCancelledException {
       return null;
+    } on FlutterAppAuthPlatformException catch (error) {
+      // Keycloak's page in the app noticed that the user finished in another browser tab.
+      if (error.platformErrorDetails.error == 'temporarily_unavailable') {
+        return null;
+      }
+      throw const Unreachable();
     } on PlatformException {
       throw const Unreachable();
     }

@@ -62,6 +62,8 @@ class _ProfileFormState extends ConsumerState<ProfileForm> {
   }
 
   Future<void> _add(List<Sport> sports) async {
+    // Otherwise the keyboard opens again afterwards and covers the chosen sport.
+    FocusManager.instance.primaryFocus?.unfocus();
     final taken = {for (final sport in _sports) sport.code};
     final added = await pickSport(context, [
       for (final sport in sports)

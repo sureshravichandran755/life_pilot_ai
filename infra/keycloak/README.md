@@ -9,6 +9,10 @@ It has two clients:
 | `lifepilot-app` | Mobile app | Sign users in, with PKCE and no secret |
 | `lifepilot-core` | Core | Manage users and read sign-in events, with a secret |
 
+`themes/lifepilot` gives the sign-in pages and emails our colours and wording. It changes only styles and texts, so Keycloak updates stay easy. Changes to it show after reloading the page.
+
+If your realm is older than M2, set these in the admin console, or recreate your local data: under **Realm settings > Themes**, the login and email theme `lifepilot`; under **Authentication > Required actions**, switch on **Update Email**.
+
 Do not use this setup in production. It runs in development mode without HTTPS.
 
 `common-passwords.txt` lists passwords that users may not choose. It holds the 10,000 most common ones with at least 12 characters from [SecLists](https://github.com/danielmiessler/SecLists), which is under this licence:

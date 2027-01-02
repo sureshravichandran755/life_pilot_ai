@@ -123,8 +123,10 @@ void main() {
     expect(find.text('Add at least one sport to use Player.'), findsOneWidget);
     expect(services.profile!['mode'], 'normal');
 
+    await tester.showKeyboard(find.byType(TextField).first);
     await tap(tester, 'Add a sport');
     await tap(tester, 'Badminton');
+    expect(tester.testTextInput.isVisible, isFalse);
     await tap(tester, 'Add a sport');
     expect(find.widgetWithText(ListTile, 'Badminton'), findsNothing);
     await tap(tester, 'Other');
@@ -204,12 +206,13 @@ void main() {
     await tapRow(tester, 'Privacy and data');
     await tap(tester, 'Download');
     expect(find.text("Confirm it's you"), findsOneWidget);
-    expect(services.shared, isEmpty);
+    expect(services.saved, isEmpty);
 
     await tap(tester, 'Sign in');
     expect(services.pages, [SignInPage.signIn]);
-    final file = jsonDecode(utf8.decode(services.shared.single)) as Map;
+    final file = jsonDecode(utf8.decode(services.saved.single)) as Map;
     expect((file['data'] as Map)['profile'], services.profile);
+    expect(find.text('File saved'), findsOneWidget);
   });
 
   testWidgets('a download never runs for a different person', (tester) async {
@@ -223,7 +226,7 @@ void main() {
     services.person = 'ravi';
     await tap(tester, 'Sign in');
 
-    expect(services.shared, isEmpty);
+    expect(services.saved, isEmpty);
     expect(find.textContaining('That was a different account'), findsOneWidget);
   });
 
@@ -314,6 +317,23 @@ void main() {
     services.changeDone = false;
     await tap(tester, 'Change email');
     expect(find.textContaining('The page was closed'), findsOneWidget);
+  });
+
+  testWidgets('18: an email confirmed in another browser tab shows at once', (
+    tester,
+  ) async {
+    services.signedInBefore();
+    await services.open(tester);
+    await tap(tester, 'You');
+    await tapRow(tester, 'Sign-in details');
+
+    services
+      ..userClosesPage = true
+      ..email = 'new@example.test';
+    await tap(tester, 'Change email');
+
+    expect(find.text('new@example.test'), findsOneWidget);
+    expect(find.text('Email changed'), findsOneWidget);
   });
 
   testWidgets('activity is shown in plain words and in pages', (tester) async {

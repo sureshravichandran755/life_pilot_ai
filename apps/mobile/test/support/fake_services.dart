@@ -14,7 +14,7 @@ import 'package:lifepilot/core/session/token_store.dart';
 import 'package:lifepilot/core/session/tokens.dart';
 import 'package:lifepilot/features/privacy/download.dart';
 
-/// Core, Keycloak, the phone's browser, its storage and its share screen, all in memory.
+/// Core, Keycloak, the phone's browser, its storage and its screen for saving files, all in memory.
 /// Core and Keycloak follow contracts/openapi/core.yaml and the real realm's settings.
 class FakeServices {
   // Keycloak
@@ -49,7 +49,7 @@ class FakeServices {
 
   // Phone
   final store = MemoryTokenStore();
-  final shared = <Uint8List>[];
+  final saved = <Uint8List>[];
 
   late final client = MockClient(_answer);
 
@@ -287,7 +287,7 @@ class FakeServices {
       httpClientProvider.overrideWithValue(client),
       tokenStoreProvider.overrideWithValue(store),
       signInBrowserProvider.overrideWithValue(_FakeBrowser(this)),
-      fileSharerProvider.overrideWithValue(_FakeSharer(this)),
+      fileSaverProvider.overrideWithValue(_FakeSaver(this)),
     ],
   );
 
@@ -333,14 +333,16 @@ class _FakeBrowser implements SignInBrowser {
   Future<Tokens?> resume() async => null;
 }
 
-class _FakeSharer implements FileSharer {
-  _FakeSharer(this.services);
+class _FakeSaver implements FileSaver {
+  _FakeSaver(this.services);
 
   final FakeServices services;
 
   @override
-  Future<void> share(Uint8List bytes, String name) async =>
-      services.shared.add(bytes);
+  Future<bool> save(Uint8List bytes, String name) async {
+    services.saved.add(bytes);
+    return true;
+  }
 }
 
 class MemoryTokenStore implements TokenStore {
