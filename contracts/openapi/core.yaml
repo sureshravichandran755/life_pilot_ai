@@ -182,7 +182,65 @@ paths:
             application/json:
               schema: { $ref: "#/components/schemas/Export" }
         default: { $ref: "#/components/responses/Problem" }
+  /api/v1/sports:
+    get:
+      operationId: getSports
+      summary: Sports a user can choose
+      description: The code other is for sports that are not listed. The user then types the name.
+      responses:
+        "200":
+          description: All sports, in the order to show them.
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: false
+                required: [sports]
+                properties:
+                  sports: { type: array, items: { $ref: "#/components/schemas/Sport" } }
+        default: { $ref: "#/components/responses/Problem" }
+  /api/v1/me/profile:
+    get:
+      operationId: getProfile
+      summary: The user's profile
+      description: Needs consent for the purpose profile. Before the first save, it is empty and in normal mode.
+      responses:
+        "200":
+          description: The profile.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Profile" }
+        default: { $ref: "#/components/responses/Problem" }
+    put:
+      operationId: saveProfile
+      summary: Save the whole profile
+      description: >-
+        Needs consent for the purpose profile. The last save counts. Mode player without a sport
+        returns sport-required.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/Profile" }
+      responses:
+        "200":
+          description: The saved profile.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Profile" }
+        default: { $ref: "#/components/responses/Problem" }
   /api/v1/me/deletion:
+    get:
+      operationId: previewDeletion
+      summary: What deleting the account now would erase and keep
+      description: Changes nothing. Show this before asking the user to confirm.
+      responses:
+        "200":
+          description: The effect of a deletion at this moment.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/DeletionPreview" }
+        default: { $ref: "#/components/responses/Problem" }
     post:
       operationId: deleteAccount
       summary: Delete the account
@@ -333,6 +391,44 @@ components:
         erased: { type: array, items: { type: string }, description: Types of data that leave the product. }
         kept: { type: array, items: { type: string }, description: Types of data that we still hold until keptUntil. }
         keptUntil: { type: [string, "null"], format: date-time }
+    DeletionPreview:
+      type: object
+      additionalProperties: false
+      required: [erased, kept, keptUntil]
+      properties:
+        erased: { type: array, items: { type: string }, description: Types of data that leave the product. }
+        kept: { type: array, items: { type: string }, description: Types of data that we still hold until keptUntil. }
+        keptUntil: { type: [string, "null"], format: date-time }
+    Sport:
+      type: object
+      additionalProperties: false
+      required: [code, name]
+      properties:
+        code: { type: string, examples: [badminton] }
+        name: { type: string, examples: [Badminton] }
+    Profile:
+      type: object
+      additionalProperties: false
+      required: [name, mode, sports]
+      properties:
+        name: { type: [string, "null"], minLength: 1, maxLength: 50 }
+        mode: { type: string, enum: [normal, player] }
+        sports:
+          description: The first one is the main sport. Each listed sport can appear once.
+          type: array
+          maxItems: 5
+          items:
+            type: object
+            additionalProperties: false
+            required: [code, otherName, level]
+            properties:
+              code: { type: string, examples: [badminton] }
+              otherName:
+                description: Required for the code other, and null for every other code.
+                type: [string, "null"]
+                minLength: 1
+                maxLength: 40
+              level: { type: string, enum: [recreational, amateur, professional] }
     Health:
       type: object
       required: [status]
@@ -365,7 +461,7 @@ components:
           description: >-
             Starts with urn:lifepilot:problem: and ends with unauthenticated, recent-sign-in-required,
             registration-required, adult-confirmation-required, consent-required, notice-outdated,
-            account-deletion-required, too-many-requests or temporarily-unavailable.
+            account-deletion-required, sport-required, too-many-requests or temporarily-unavailable.
             Absent for general errors.
         purpose: { type: string, description: Set for consent-required. }
         title: { type: string }

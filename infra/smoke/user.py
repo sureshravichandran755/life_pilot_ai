@@ -61,8 +61,33 @@ class User:
         """Completes only if the account is usable."""
         self._submit({"username": self.email, "password": self.password})
 
-    def follow_verification_link(self) -> None:
-        query = urllib.parse.urlencode({"query": f"to:{self.email}"})
+    def open_change(self, action: str) -> None:
+        """Opens a password or email change, as the app does, and signs in first."""
+        self.tokens = {}
+        self._open("login", {"kc_action": action})
+        self._submit({"username": self.email, "password": self.password})
+
+    def submit_new_email(self, email: str) -> None:
+        self._submit({"email": email})
+        self.email = email
+
+    def ask_for_password_reset(self) -> None:
+        self.tokens = {}
+        self._open("login")
+        link = re.search(r'href="([^"]*reset-credentials[^"]*)"', self._page)
+        assert link, "the page has no link to reset the password"
+        self._visit(urllib.parse.urljoin(KEYCLOAK, html.unescape(link.group(1))))
+        self._submit({"username": self.email})
+
+    def sign_out(self) -> int:
+        """Cancels the refresh token (RFC 7009), as the app does."""
+        form = {"client_id": "lifepilot-app", "token": self.tokens["refresh_token"]}
+        data = urllib.parse.urlencode(form).encode()
+        with urllib.request.urlopen(f"{KEYCLOAK}/revoke", data, timeout=10) as response:
+            return response.status
+
+    def follow_link_from_email(self, subject: str) -> None:
+        query = urllib.parse.urlencode({"query": f'to:{self.email} subject:"{subject}"'})
         for _ in range(40):
             with urllib.request.urlopen(f"{MAILBOX}/search?{query}", timeout=10) as response:
                 messages = json.load(response)["messages"]
@@ -70,7 +95,7 @@ class User:
                 break
             time.sleep(0.5)
         else:
-            raise AssertionError("no verification email arrived")
+            raise AssertionError(f"no email arrived with the subject {subject}")
         with urllib.request.urlopen(f"{MAILBOX}/message/{messages[0]['ID']}") as response:
             text = json.load(response)["Text"]
         link = re.search(r"http://localhost:8081/\S+", text)
@@ -84,7 +109,7 @@ class User:
     def page_says(self, text: str) -> bool:
         return text.lower() in self._page.lower()
 
-    def _open(self, prompt: str) -> None:
+    def _open(self, prompt: str, extra: dict[str, str] | None = None) -> None:
         digest = hashlib.sha256(self._verifier.encode()).digest()
         query = {
             "client_id": "lifepilot-app",
@@ -96,7 +121,7 @@ class User:
             "code_challenge_method": "S256",
             "code_challenge": base64.urlsafe_b64encode(digest).rstrip(b"=").decode(),
         }
-        self._visit(f"{KEYCLOAK}/auth?{urllib.parse.urlencode(query)}")
+        self._visit(f"{KEYCLOAK}/auth?{urllib.parse.urlencode(query | (extra or {}))}")
 
     def _submit(self, form: dict[str, str]) -> None:
         action = re.search(r'<form[^>]*\saction="([^"]+)"', self._page)

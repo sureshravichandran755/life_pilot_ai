@@ -25,6 +25,8 @@ android {
         // flag during build.
         versionCode = flutter.versionCode
         versionName = flutter.versionName
+        // The browser returns to the app through com.lifepilot.app:/oauth2redirect.
+        manifestPlaceholders["appAuthRedirectScheme"] = "com.lifepilot.app"
     }
 
     // Release builds are unsigned until store signing is set up before the pilot.

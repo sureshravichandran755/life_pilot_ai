@@ -48,6 +48,7 @@ services:
     volumes:
       - ./infra/keycloak/lifepilot-realm.json:/opt/keycloak/data/import/lifepilot-realm.json:ro
       - ./infra/keycloak/common-passwords.txt:/opt/keycloak/data/password-blacklists/common-passwords.txt:ro
+      - ./infra/keycloak/themes/lifepilot:/opt/keycloak/themes/lifepilot:ro
     depends_on:
       postgres:
         condition: service_healthy

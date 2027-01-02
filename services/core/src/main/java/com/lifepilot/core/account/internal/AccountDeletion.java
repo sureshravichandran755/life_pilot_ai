@@ -10,6 +10,7 @@ import com.lifepilot.core.jobs.JobQueue;
 import com.lifepilot.core.system.ProblemException;
 import com.lifepilot.core.userdata.UserTransactions;
 import java.time.Instant;
+import java.util.List;
 import java.util.Map;
 import org.springframework.stereotype.Component;
 
@@ -45,10 +46,14 @@ class AccountDeletion implements JobHandler {
         this.audit = audit;
     }
 
-    /**
-     * @return when the locked copy is erased
-     */
-    Instant request(CurrentUser user) {
+    record Effect(List<String> erased, List<String> kept, Instant keptUntil) {}
+
+    /** What a deletion at this moment would do. Changes nothing. */
+    Effect preview() {
+        return effect(retention.eraseAfter(Instant.now()));
+    }
+
+    Effect request(CurrentUser user) {
         var eraseAfter = retention.eraseAfter(Instant.now());
         transactions.run(
                 user.id(),
@@ -68,7 +73,12 @@ class AccountDeletion implements JobHandler {
                                             "eraseAfter",
                                             eraseAfter.toString())));
                 });
-        return eraseAfter;
+        return effect(eraseAfter);
+    }
+
+    private Effect effect(Instant eraseAfter) {
+        var kept = personalData.keptNames();
+        return new Effect(personalData.erasedNames(), kept, kept.isEmpty() ? null : eraseAfter);
     }
 
     @Override

@@ -35,7 +35,7 @@ class ExportAndDeletionIntegrationTest extends CoreIntegrationTest {
         var data = body(response).get("data");
         assertThat(data.propertyNames())
                 .containsExactlyInAnyOrder(
-                        "account", "activity", "consents", "diary", "sign-in-history");
+                        "account", "activity", "consents", "diary", "profile", "sign-in-history");
         assertThat(data.get("account").get("id").asString()).isEqualTo(user.id().toString());
         assertThat(data.get("account").get("email").asString()).isEqualTo(user.account().email());
         assertThat(data.get("account").has("adultConfirmedAt")).isTrue();
@@ -92,15 +92,21 @@ class ExportAndDeletionIntegrationTest extends CoreIntegrationTest {
                 "{\"granted\": true, \"noticeVersion\": \"diary-1\"}");
         diary.write(user.id(), "my entry");
         assertThat(post("/api/v1/me/deletion", user.token(), "{}").statusCode()).isEqualTo(400);
+        var preview = body(get("/api/v1/me/deletion", user.token()));
+        assertThat(get("/api/v1/me", user.token()).statusCode()).isEqualTo(200);
 
         var response = post("/api/v1/me/deletion", user.token(), CONFIRMED);
 
         assertThat(response.statusCode()).as(response.body()).isEqualTo(202);
         var deletion = body(response);
         assertThat(deletion.get("erased").toString())
-                .isEqualTo("[\"account\",\"activity\",\"consents\",\"diary\"]");
+                .isEqualTo("[\"account\",\"activity\",\"consents\",\"diary\",\"profile\"]");
         assertThat(deletion.get("kept").toString())
-                .isEqualTo("[\"account\",\"activity\",\"consents\",\"diary\",\"sign-in-history\"]");
+                .isEqualTo(
+                        "[\"account\",\"activity\",\"consents\",\"diary\",\"profile\","
+                                + "\"sign-in-history\"]");
+        assertThat(preview.get("erased")).isEqualTo(deletion.get("erased"));
+        assertThat(preview.get("kept")).isEqualTo(deletion.get("kept"));
         var keptUntil = Instant.parse(deletion.get("keptUntil").asString());
         assertThat(Duration.between(Instant.now(), keptUntil).toDays()).isBetween(363L, 366L);
 

@@ -86,6 +86,7 @@ lifepilot:
       account: copy
       activity: copy
       consents: copy
+      profile: copy
       # Keycloak erases each entry after a year and cannot delete one user's entries earlier.
       sign-in-history: expire
   jobs:
